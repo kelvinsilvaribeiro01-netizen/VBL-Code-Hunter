@@ -1,5 +1,6 @@
+
 -- =========================================
--- VBL CODE HUNTER 2.5
+-- VBL CODE HUNTER 2.6
 -- SOMENTE CODIGOS CONFIRMADOS
 -- =========================================
 
@@ -9,15 +10,45 @@ local Settings = {
     CheckInterval = 60,
 }
 
+local HttpService = game:GetService("HttpService")
+
 local SourceURL =
     "https://bloxarchive.com/volleyball-legends-codes"
+
+local SaveFile = "VBL_CodeHunter_History.json"
 
 local CodesList = {}
 local DetectedCodes = {}
 
-print("================================")
-print("VBL CODE HUNTER 2.5")
-print("================================")
+-- CARREGAR HISTORICO
+local function LoadHistory()
+    if not isfile or not readfile then return end
+
+    pcall(function()
+        if isfile(SaveFile) then
+            local data = HttpService:JSONDecode(readfile(SaveFile))
+
+            for _, code in ipairs(data) do
+                CodesList[code] = true
+            end
+        end
+    end)
+end
+
+-- SALVAR HISTORICO
+local function SaveHistory()
+    if not writefile then return end
+
+    local data = {}
+
+    for code in pairs(CodesList) do
+        table.insert(data, code)
+    end
+
+    pcall(function()
+        writefile(SaveFile, HttpService:JSONEncode(data))
+    end)
+end
 
 -- VALIDAR CODIGO
 local function IsValidCode(code)
@@ -51,14 +82,28 @@ local function AddCode(code)
     end
 
     CodesList[code] = true
+    DetectedCodes[code] = true
 
-    print("[VBL] CODIGO REGISTRADO:", code)
-    print("[VBL] AGUARDANDO RESGATE")
+    print("[VBL] NOVO CODIGO:", code)
+    print("[VBL] STATUS: AGUARDANDO RESGATE")
+
+    SaveHistory()
 
     return true
 end
 
--- EXTRAIR SOMENTE A SECAO CONFIRMADA
+-- LIMPAR HTML
+local function CleanHTML(text)
+    text = text:gsub("<[^>]->", "")
+    text = text:gsub("&amp;", "&")
+    text = text:gsub("&quot;", '"')
+    text = text:gsub("&#39;", "'")
+    text = text:gsub("&nbsp;", " ")
+
+    return text
+end
+
+-- EXTRAIR CODIGOS CONFIRMADOS
 local function ExtractConfirmedCodes(html)
     local lower = string.lower(html)
 
@@ -74,24 +119,47 @@ local function ExtractConfirmedCodes(html)
         true
     )
 
-    if not startPos or not endPos or endPos <= startPos then
-        warn("[VBL] Nao encontrei a secao de codigos confirmados.")
+    if not startPos then
+        warn("[VBL] Secao confirmada nao encontrada!")
         return
     end
 
-    local section = html:sub(startPos, endPos - 1)
+    local section
 
+    if endPos and endPos > startPos then
+        section = html:sub(startPos, endPos - 1)
+    else
+        warn("[VBL] Limite final nao encontrado!")
+        return
+    end
+
+    local found = {}
     local count = 0
 
+    -- FORMATO HTML
     for code in section:gmatch(
         "<code[^>]*>(.-)</code>"
     ) do
-
-        code = code:gsub("<[^>]->", "")
-        code = code:gsub("&amp;", "&")
+        code = CleanHTML(code)
         code = code:match("^%s*(.-)%s*$")
 
-        if IsValidCode(code) then
+        if IsValidCode(code) and not found[code] then
+            found[code] = true
+
+            if AddCode(code) then
+                count = count + 1
+            end
+        end
+    end
+
+    -- FORMATO COM CRASES
+    for code in section:gmatch("`([^`]+)`") do
+        code = CleanHTML(code)
+        code = code:match("^%s*(.-)%s*$")
+
+        if IsValidCode(code) and not found[code] then
+            found[code] = true
+
             if AddCode(code) then
                 count = count + 1
             end
@@ -99,6 +167,15 @@ local function ExtractConfirmedCodes(html)
     end
 
     print("[VBL] Novos codigos:", count)
+    print("[VBL] Codigos no historico:", #(
+        (function()
+            local t = {}
+            for _ in pairs(CodesList) do
+                table.insert(t, true)
+            end
+            return t
+        end)()
+    ))
 end
 
 -- CONSULTAR FONTE
@@ -121,11 +198,17 @@ local function FetchCodes()
 end
 
 -- INICIALIZAR
+LoadHistory()
+
+print("================================")
+print("VBL CODE HUNTER 2.6")
+print("================================")
+
 if Settings.Detector then
     FetchCodes()
 end
 
--- CONSULTA PERIODICA
+-- CONSULTA AUTOMATICA
 task.spawn(function()
     while true do
         task.wait(Settings.CheckInterval)
@@ -136,5 +219,5 @@ task.spawn(function()
     end
 end)
 
-print("[VBL] CODE HUNTER 2.5 CARREGADO")
+print("[VBL] CODE HUNTER 2.6 CARREGADO")
 print("[VBL] AutoRedeem:", Settings.AutoRedeem)
