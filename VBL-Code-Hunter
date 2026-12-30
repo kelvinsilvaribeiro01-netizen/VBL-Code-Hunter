@@ -1,7 +1,6 @@
-
 -- =========================================
--- VBL CODE HUNTER 2.3
--- Volleyball Legends
+-- VBL CODE HUNTER 2.5
+-- SOMENTE CODIGOS CONFIRMADOS
 -- =========================================
 
 local Settings = {
@@ -17,20 +16,35 @@ local CodesList = {}
 local DetectedCodes = {}
 
 print("================================")
-print("VBL CODE HUNTER 2.3")
+print("VBL CODE HUNTER 2.5")
 print("================================")
 
-print("[VBL] Sistema iniciado!")
-print("[VBL] Detector:", Settings.Detector)
-print("[VBL] AutoRedeem:", Settings.AutoRedeem)
-print("[VBL] Intervalo:", Settings.CheckInterval)
+-- VALIDAR CODIGO
+local function IsValidCode(code)
+    if type(code) ~= "string" then
+        return false
+    end
 
--- =========================================
--- CONTROLE DE REPETIDOS
--- =========================================
+    code = code:match("^%s*(.-)%s*$")
 
+    if code == "/CLAIM" then
+        return true
+    end
+
+    if #code < 3 or #code > 50 then
+        return false
+    end
+
+    return code:match("^[%w_%-]+$") ~= nil
+end
+
+-- REGISTRAR CODIGO
 local function AddCode(code)
-    code = string.upper(code)
+    code = code:match("^%s*(.-)%s*$")
+
+    if not IsValidCode(code) then
+        return false
+    end
 
     if CodesList[code] then
         return false
@@ -38,104 +52,89 @@ local function AddCode(code)
 
     CodesList[code] = true
 
-    print("[VBL] Código registrado:", code)
+    print("[VBL] CODIGO REGISTRADO:", code)
+    print("[VBL] AGUARDANDO RESGATE")
 
     return true
 end
 
--- =========================================
--- DETECTOR
--- =========================================
+-- EXTRAIR SOMENTE A SECAO CONFIRMADA
+local function ExtractConfirmedCodes(html)
+    local lower = string.lower(html)
 
-local function DetectNewCode(code)
-    code = string.upper(code)
+    local startPos = lower:find(
+        "working volleyball legends codes",
+        1,
+        true
+    )
 
-    if DetectedCodes[code] then
+    local endPos = lower:find(
+        "codes being verified",
+        1,
+        true
+    )
+
+    if not startPos or not endPos or endPos <= startPos then
+        warn("[VBL] Nao encontrei a secao de codigos confirmados.")
         return
     end
 
-    DetectedCodes[code] = true
-
-    if AddCode(code) then
-        print("[VBL] NOVO CÓDIGO:", code)
-        print("[VBL] Aguardando resgate manual.")
-    end
-end
-
--- =========================================
--- LEITOR BLOXARCHIVE
--- =========================================
-
-local function FetchCodes()
-
-    print("[VBL] Consultando BloxArchive...")
-
-    local success, result = pcall(function()
-        return game:HttpGet(SourceURL)
-    end)
-
-    if not success then
-        warn("[VBL] FALHA HTTP!")
-        warn("[VBL] Erro:", tostring(result))
-        return
-    end
-
-    if type(result) ~= "string" then
-        warn("[VBL] Resposta inválida!")
-        return
-    end
-
-    print("[VBL] Página recebida!")
-    print("[VBL] Tamanho:", #result)
-
-    -- Identifica códigos no HTML.
-    -- Não considera esta extração validada
-    -- até conferir a estrutura real da página.
+    local section = html:sub(startPos, endPos - 1)
 
     local count = 0
 
-    for code in result:gmatch(
-        "`([%w_/%-]+)`"
+    for code in section:gmatch(
+        "<code[^>]*>(.-)</code>"
     ) do
 
-        if #code >= 3 and #code <= 50 then
-            DetectNewCode(code)
-            count = count + 1
-        end
+        code = code:gsub("<[^>]->", "")
+        code = code:gsub("&amp;", "&")
+        code = code:match("^%s*(.-)%s*$")
 
+        if IsValidCode(code) then
+            if AddCode(code) then
+                count = count + 1
+            end
+        end
     end
 
-    print("[VBL] Códigos identificados:", count)
-
+    print("[VBL] Novos codigos:", count)
 end
 
--- =========================================
--- INICIALIZAÇÃO
--- =========================================
+-- CONSULTAR FONTE
+local function FetchCodes()
+    print("[VBL] Consultando BloxArchive...")
 
-print("[VBL] Inicializando...")
+    local success, html = pcall(function()
+        return game:HttpGet(SourceURL)
+    end)
 
+    if not success or type(html) ~= "string" then
+        warn("[VBL] Falha ao consultar pagina.")
+        return
+    end
+
+    print("[VBL] Pagina recebida!")
+    print("[VBL] Tamanho:", #html)
+
+    ExtractConfirmedCodes(html)
+end
+
+-- INICIALIZAR
 if Settings.Detector then
     FetchCodes()
 end
 
--- =========================================
--- CONSULTA AUTOMÁTICA
--- =========================================
-
+-- CONSULTA PERIODICA
 task.spawn(function()
-
     while true do
-
         task.wait(Settings.CheckInterval)
 
         if Settings.Detector then
             FetchCodes()
         end
-
     end
-
 end)
 
-print("[VBL] VBL Code Hunter 2.3 carregado!")
-print("[VBL] Resgate automático desligado.")
+print("[VBL] CODE HUNTER 2.5 CARREGADO")
+print("[VBL] AutoRedeem:", Settings.AutoRedeem)
