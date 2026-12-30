@@ -1,0 +1,152 @@
+
+-- =========================================
+-- VBL CODE HUNTER 2.0
+-- Volleyball Legends
+-- =========================================
+
+local Settings = {
+    Codes = true,
+    AutoRedeem = false,
+    CheckInterval = 60,
+}
+
+print("================================")
+print("       VBL CODE HUNTER 2.0")
+print("================================")
+print("Sistema iniciado!")
+print("Codes:", Settings.Codes)
+print("AutoRedeem:", Settings.AutoRedeem)
+print("Projeto carregado com sucesso!")
+
+-- =========================================
+-- CONTROLE DE CODIGOS
+-- =========================================
+
+local CodesList = {}
+
+local function AddCode(code)
+    code = string.upper(code)
+
+    if CodesList[code] then
+        print("[VBL] Código já registrado:", code)
+        return
+    end
+
+    CodesList[code] = true
+    print("[VBL] Código registrado:", code)
+end
+
+print("[VBL] Controle de códigos carregado!")
+
+AddCode("TESTE_VBL_01")
+
+-- =========================================
+-- CARREGAMENTO DE CODIGOS
+-- =========================================
+
+local function LoadCodes(codes)
+    for _, code in ipairs(codes) do
+        AddCode(code)
+    end
+end
+
+local NewCodes = {
+    "CODIGO_EXEMPLO_01",
+    "CODIGO_EXEMPLO_02",
+    "CODIGO_EXEMPLO_03",
+}
+
+LoadCodes(NewCodes)
+
+print("[VBL] Lista de códigos carregada!")
+
+-- =========================================
+-- DETECTOR DE NOVOS CODIGOS
+-- =========================================
+
+local DetectedCodes = {}
+
+local function DetectNewCode(code)
+    code = string.upper(code)
+
+    if DetectedCodes[code] then
+        return
+    end
+
+    DetectedCodes[code] = true
+
+    AddCode(code)
+
+    print("[VBL] NOVO CÓDIGO ENCONTRADO:", code)
+    print("[VBL] Código aguardando resgate.")
+end
+
+print("[VBL] Detector preparado!")
+
+-- =========================================
+-- LEITOR TECHSHOUT
+-- =========================================
+
+local SourceURL =
+    "https://www.techshout.com/volleyball-legends-codes-roblox/"
+
+local function FetchTechShoutCodes()
+
+    print("[VBL] Consultando TechShout...")
+
+    local success, html = pcall(function()
+        return game:HttpGet(SourceURL)
+    end)
+
+    if not success or type(html) ~= "string" then
+        warn("[VBL] Não foi possível acessar a fonte.")
+        return
+    end
+
+    local startPos = html:find(
+        "All New Volleyball Legends Codes",
+        1,
+        true
+    )
+
+    if not startPos then
+        warn("[VBL] Seção de códigos não encontrada.")
+        return
+    end
+
+    local endPos = html:find(
+        "Expired Volleyball Legends Codes",
+        startPos,
+        true
+    )
+
+    if not endPos then
+        warn("[VBL] Não foi possível separar os códigos ativos.")
+        return
+    end
+
+    local section = html:sub(startPos, endPos - 1)
+    local count = 0
+
+    for code in section:gmatch(
+        "<code[^>]*>%s*([%w_/%-]+)%s*</code>"
+    ) do
+
+        DetectNewCode(code)
+        count = count + 1
+
+    end
+
+    print("[VBL] Códigos encontrados:", count)
+
+end
+
+-- =========================================
+-- INICIALIZACAO
+-- =========================================
+
+if Settings.Codes then
+    FetchTechShoutCodes()
+end
+
+print("[VBL] Inicialização concluída!")
