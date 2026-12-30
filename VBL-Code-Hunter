@@ -1,6 +1,6 @@
 
 -- =========================================
--- VBL CODE HUNTER 2.1
+-- VBL CODE HUNTER 2.2
 -- Volleyball Legends
 -- =========================================
 
@@ -18,12 +18,13 @@ local SourceURL =
 -- =========================================
 
 print("================================")
-print("       VBL CODE HUNTER 2.1")
+print("       VBL CODE HUNTER 2.2")
 print("================================")
 
 print("[VBL] Sistema iniciado!")
-print("[VBL] Intervalo:", Settings.CheckInterval)
+print("[VBL] Detector:", Settings.Codes)
 print("[VBL] AutoRedeem:", Settings.AutoRedeem)
+print("[VBL] Intervalo:", Settings.CheckInterval)
 
 -- =========================================
 -- CONTROLE DE CODIGOS
@@ -48,12 +49,34 @@ local function AddCode(code)
 end
 
 -- =========================================
--- LIMPEZA DO TEXTO HTML
+-- DETECTOR DE NOVOS CODIGOS
+-- =========================================
+
+local function DetectNewCode(code)
+
+    code = string.upper(code)
+
+    if DetectedCodes[code] then
+        print("[VBL] Código repetido:", code)
+        return
+    end
+
+    DetectedCodes[code] = true
+
+    AddCode(code)
+
+    print("[VBL] NOVO CÓDIGO ENCONTRADO:", code)
+    print("[VBL] Aguardando resgate.")
+end
+
+-- =========================================
+-- LIMPEZA HTML
 -- =========================================
 
 local function CleanCode(code)
 
     code = code:gsub("<.->", "")
+
     code = code:gsub("&nbsp;", "")
     code = code:gsub("&#160;", "")
     code = code:gsub("&#47;", "/")
@@ -67,41 +90,58 @@ local function CleanCode(code)
 end
 
 -- =========================================
--- DETECTOR DE NOVOS CODIGOS
--- =========================================
-
-local function DetectNewCode(code)
-
-    code = string.upper(code)
-
-    if DetectedCodes[code] then
-        return
-    end
-
-    DetectedCodes[code] = true
-
-    AddCode(code)
-
-    print("[VBL] NOVO CÓDIGO:", code)
-    print("[VBL] Aguardando resgate manual.")
-end
-
--- =========================================
 -- LEITOR TECHSHOUT
 -- =========================================
 
 local function FetchTechShoutCodes()
 
+    print("--------------------------------")
     print("[VBL] Consultando TechShout...")
 
+    -- TESTE DE CONEXAO
+
     local success, html = pcall(function()
+
         return game:HttpGet(SourceURL)
+
     end)
 
-    if not success or type(html) ~= "string" then
-        warn("[VBL] Erro ao acessar TechShout.")
-        return
+    -- DIAGNOSTICO DO ERRO HTTP
+
+    if not success then
+
+        warn("[VBL] FALHA NA CONEXAO HTTP!")
+        warn("[VBL] ERRO REAL:", tostring(html))
+
+        return false
+
     end
+
+    if type(html) ~= "string" then
+
+        warn("[VBL] Resposta não é texto.")
+        warn("[VBL] Tipo recebido:", typeof(html))
+
+        return false
+
+    end
+
+    -- CONFIRMACAO DA PAGINA
+
+    print("[VBL] Página recebida!")
+    print("[VBL] Tamanho HTML:", #html)
+
+    if #html == 0 then
+
+        warn("[VBL] Página recebida vazia.")
+
+        return false
+
+    end
+
+    -- =====================================
+    -- LOCALIZAR SECAO DE CODIGOS
+    -- =====================================
 
     local lowerHTML = string.lower(html)
 
@@ -112,8 +152,11 @@ local function FetchTechShoutCodes()
     )
 
     if not startPos then
-        warn("[VBL] Seção ativa não encontrada.")
-        return
+
+        warn("[VBL] Seção de códigos ativos não encontrada.")
+
+        return false
+
     end
 
     local endPos = lowerHTML:find(
@@ -123,14 +166,21 @@ local function FetchTechShoutCodes()
     )
 
     if not endPos then
-        warn("[VBL] Final da seção não encontrado.")
-        return
+
+        warn("[VBL] Final da seção ativa não encontrado.")
+
+        return false
+
     end
 
     local section = html:sub(
         startPos,
         endPos - 1
     )
+
+    -- =====================================
+    -- EXTRAIR CODIGOS
+    -- =====================================
 
     local count = 0
     local newCount = 0
@@ -145,8 +195,12 @@ local function FetchTechShoutCodes()
 
             count = count + 1
 
-            if not DetectedCodes[string.upper(code)] then
+            local normalized = string.upper(code)
+
+            if not DetectedCodes[normalized] then
+
                 newCount = newCount + 1
+
             end
 
             DetectNewCode(code)
@@ -155,13 +209,25 @@ local function FetchTechShoutCodes()
 
     end
 
+    -- =====================================
+    -- RESULTADO
+    -- =====================================
+
     print("[VBL] Total encontrado:", count)
     print("[VBL] Novos códigos:", newCount)
 
     if count == 0 then
+
         warn("[VBL] Nenhum código extraído.")
-        warn("[VBL] Precisamos verificar o HTML da página.")
+        warn("[VBL] Verificar estrutura HTML da página.")
+
+        return false
+
     end
+
+    print("[VBL] Consulta concluída!")
+
+    return true
 
 end
 
@@ -175,7 +241,15 @@ if Settings.Codes then
 
         while true do
 
-            FetchTechShoutCodes()
+            local success, err = pcall(
+                FetchTechShoutCodes
+            )
+
+            if not success then
+
+                warn("[VBL] ERRO NO CICLO:", tostring(err))
+
+            end
 
             print(
                 "[VBL] Próxima consulta em",
@@ -191,4 +265,10 @@ if Settings.Codes then
 
 end
 
+-- =========================================
+-- FINALIZACAO
+-- =========================================
+
 print("[VBL] Inicialização concluída!")
+print("[VBL] VBL Code Hunter 2.2 carregado!")
+print("[VBL] Resgate automático permanece desligado.")
