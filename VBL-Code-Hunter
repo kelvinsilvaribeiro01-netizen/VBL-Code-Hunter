@@ -1,6 +1,6 @@
 
 -- =========================================
--- VBL CODE HUNTER 2.0
+-- VBL CODE HUNTER 2.1
 -- Volleyball Legends
 -- =========================================
 
@@ -10,63 +10,68 @@ local Settings = {
     CheckInterval = 60,
 }
 
+local SourceURL =
+    "https://www.techshout.com/volleyball-legends-codes-roblox/"
+
+-- =========================================
+-- INICIALIZACAO
+-- =========================================
+
 print("================================")
-print("       VBL CODE HUNTER 2.0")
+print("       VBL CODE HUNTER 2.1")
 print("================================")
-print("Sistema iniciado!")
-print("Codes:", Settings.Codes)
-print("AutoRedeem:", Settings.AutoRedeem)
-print("Projeto carregado com sucesso!")
+
+print("[VBL] Sistema iniciado!")
+print("[VBL] Intervalo:", Settings.CheckInterval)
+print("[VBL] AutoRedeem:", Settings.AutoRedeem)
 
 -- =========================================
 -- CONTROLE DE CODIGOS
 -- =========================================
 
 local CodesList = {}
+local DetectedCodes = {}
 
 local function AddCode(code)
+
     code = string.upper(code)
 
     if CodesList[code] then
-        print("[VBL] Código já registrado:", code)
-        return
+        return false
     end
 
     CodesList[code] = true
+
     print("[VBL] Código registrado:", code)
+
+    return true
 end
 
-print("[VBL] Controle de códigos carregado!")
-
-AddCode("TESTE_VBL_01")
-
 -- =========================================
--- CARREGAMENTO DE CODIGOS
+-- LIMPEZA DO TEXTO HTML
 -- =========================================
 
-local function LoadCodes(codes)
-    for _, code in ipairs(codes) do
-        AddCode(code)
-    end
+local function CleanCode(code)
+
+    code = code:gsub("<.->", "")
+    code = code:gsub("&nbsp;", "")
+    code = code:gsub("&#160;", "")
+    code = code:gsub("&#47;", "/")
+    code = code:gsub("&#x2[fF];", "/")
+    code = code:gsub("&amp;", "&")
+
+    code = code:gsub("^%s+", "")
+    code = code:gsub("%s+$", "")
+
+    return code
 end
-
-local NewCodes = {
-    "CODIGO_EXEMPLO_01",
-    "CODIGO_EXEMPLO_02",
-    "CODIGO_EXEMPLO_03",
-}
-
-LoadCodes(NewCodes)
-
-print("[VBL] Lista de códigos carregada!")
 
 -- =========================================
 -- DETECTOR DE NOVOS CODIGOS
 -- =========================================
 
-local DetectedCodes = {}
-
 local function DetectNewCode(code)
+
     code = string.upper(code)
 
     if DetectedCodes[code] then
@@ -77,18 +82,13 @@ local function DetectNewCode(code)
 
     AddCode(code)
 
-    print("[VBL] NOVO CÓDIGO ENCONTRADO:", code)
-    print("[VBL] Código aguardando resgate.")
+    print("[VBL] NOVO CÓDIGO:", code)
+    print("[VBL] Aguardando resgate manual.")
 end
-
-print("[VBL] Detector preparado!")
 
 -- =========================================
 -- LEITOR TECHSHOUT
 -- =========================================
-
-local SourceURL =
-    "https://www.techshout.com/volleyball-legends-codes-roblox/"
 
 local function FetchTechShoutCodes()
 
@@ -99,54 +99,96 @@ local function FetchTechShoutCodes()
     end)
 
     if not success or type(html) ~= "string" then
-        warn("[VBL] Não foi possível acessar a fonte.")
+        warn("[VBL] Erro ao acessar TechShout.")
         return
     end
 
-    local startPos = html:find(
-        "All New Volleyball Legends Codes",
+    local lowerHTML = string.lower(html)
+
+    local startPos = lowerHTML:find(
+        "all new volleyball legends codes",
         1,
         true
     )
 
     if not startPos then
-        warn("[VBL] Seção de códigos não encontrada.")
+        warn("[VBL] Seção ativa não encontrada.")
         return
     end
 
-    local endPos = html:find(
-        "Expired Volleyball Legends Codes",
+    local endPos = lowerHTML:find(
+        "expired volleyball legends codes",
         startPos,
         true
     )
 
     if not endPos then
-        warn("[VBL] Não foi possível separar os códigos ativos.")
+        warn("[VBL] Final da seção não encontrado.")
         return
     end
 
-    local section = html:sub(startPos, endPos - 1)
-    local count = 0
+    local section = html:sub(
+        startPos,
+        endPos - 1
+    )
 
-    for code in section:gmatch(
-        "<code[^>]*>%s*([%w_/%-]+)%s*</code>"
+    local count = 0
+    local newCount = 0
+
+    for rawCode in section:gmatch(
+        "<[Cc][Oo][Dd][Ee][^>]*>(.-)</[Cc][Oo][Dd][Ee]>"
     ) do
 
-        DetectNewCode(code)
-        count = count + 1
+        local code = CleanCode(rawCode)
+
+        if code ~= "" and code:match("^[%w_/%-]+$") then
+
+            count = count + 1
+
+            if not DetectedCodes[string.upper(code)] then
+                newCount = newCount + 1
+            end
+
+            DetectNewCode(code)
+
+        end
 
     end
 
-    print("[VBL] Códigos encontrados:", count)
+    print("[VBL] Total encontrado:", count)
+    print("[VBL] Novos códigos:", newCount)
+
+    if count == 0 then
+        warn("[VBL] Nenhum código extraído.")
+        warn("[VBL] Precisamos verificar o HTML da página.")
+    end
 
 end
 
 -- =========================================
--- INICIALIZACAO
+-- CICLO AUTOMATICO
 -- =========================================
 
 if Settings.Codes then
-    FetchTechShoutCodes()
+
+    task.spawn(function()
+
+        while true do
+
+            FetchTechShoutCodes()
+
+            print(
+                "[VBL] Próxima consulta em",
+                Settings.CheckInterval,
+                "segundos."
+            )
+
+            task.wait(Settings.CheckInterval)
+
+        end
+
+    end)
+
 end
 
 print("[VBL] Inicialização concluída!")
